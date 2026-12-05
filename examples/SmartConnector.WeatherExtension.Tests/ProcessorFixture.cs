@@ -108,7 +108,7 @@ namespace SmartConnector.WeatherExtension.Tests
         // ── Integration Tests ──────────────────────────────────────────
         // These require a running Smart Connector instance with StructureMap
         // and an activated OpenWeatherMap API key.
-        // Run manually with: dotnet test --filter "FullyQualifiedName~ExecuteTest"
+        // Run manually with: dotnet test --filter "TestCategory=Integration"
 
         [Test, Explicit("Requires SmartConnector runtime (StructureMap)")]
         [Category("Integration")]
@@ -162,13 +162,13 @@ namespace SmartConnector.WeatherExtension.Tests
         public void ExecuteTest_ServerOnHttpWithoutTheOptOut_Stops()
         {
             var first = CreateTestableProcessor();
-            first.ServerName = "Test Http Address Server";
+            first.ServerName = "Test Http Address Server Weather";
             first.EwsAddress = first.EwsAddress.Replace("https://", "http://");
             first.AllowUnencryptedEwsForDevelopment = true;
             this.RunTestableProcessor(first);
 
             var second = CreateTestableProcessor();
-            second.ServerName = "Test Http Address Server";
+            second.ServerName = "Test Http Address Server Weather";
             var prompts = this.RunTestableProcessor(second);
 
             Assert.That(

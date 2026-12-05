@@ -465,7 +465,7 @@ These test the processor lifecycle and require a running Smart Connector instanc
 3. Update the `CreateTestableProcessor()` method with valid EWS and ENTSO-E credentials.
 4. Run:
    ```powershell
-   dotnet test
+   dotnet test --filter "TestCategory=Integration"
    ```
 
 ## Architecture

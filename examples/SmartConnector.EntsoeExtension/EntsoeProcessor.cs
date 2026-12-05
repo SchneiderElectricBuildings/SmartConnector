@@ -131,6 +131,10 @@ namespace SmartConnector.EntsoeExtension
         //   3. Add the current value to all history items
         //   4. Update all metadata
         //   5. Backfill trend history (may take minutes)
+        // Written to Meta/LastError when a cycle fails outside a fetch.
+        private const string CycleFailedText =
+            "The cycle failed. See the Smart Connector log.";
+
         protected override IEnumerable<Prompt> Execute_Subclass()
         {
             var prompts = new List<Prompt>();
@@ -143,6 +147,9 @@ namespace SmartConnector.EntsoeExtension
                     + "long backfill). Skipping this trigger to avoid overlap.");
                 return prompts;
             }
+
+            // Set once the address of the server has passed its check.
+            var addressChecked = false;
 
             try
             {
@@ -186,6 +193,7 @@ namespace SmartConnector.EntsoeExtension
                     });
                     return prompts;
                 }
+                addressChecked = true;
 
                 var now = DateTime.UtcNow;
                 var countryName = GetCountryDisplayName();
@@ -264,7 +272,10 @@ namespace SmartConnector.EntsoeExtension
 
                 try
                 {
-                    if (_dataAdapter != null)
+                    // Health values are written only to a server whose address
+                    // passed its check. The text is fixed, because EWS clients
+                    // can read it. The log holds the detail.
+                    if (_dataAdapter != null && addressChecked)
                     {
                         _dataAdapter.ModifyValueItemValue(
                             EwsStructure.MetaDataHealthy,
@@ -272,7 +283,7 @@ namespace SmartConnector.EntsoeExtension
                             EwsValueStateEnum.Uncertain);
                         _dataAdapter.ModifyValueItemValue(
                             EwsStructure.MetaLastError,
-                            ex.Message,
+                            CycleFailedText,
                             EwsValueStateEnum.Good);
                     }
                 }
@@ -324,15 +335,9 @@ namespace SmartConnector.EntsoeExtension
 
             try
             {
-                using (EwsServerDataAdapter.ConnectNew(
-                    name: ServerName,
-                    address: EwsAddress.Trim(),
-                    realm: Realm,
-                    username: UserName,
-                    password: Password,
-                    autoStart: true))
-                {
-                }
+                // Create the server with the security policy in place.
+                EwsServerSecurity.CreateServer(
+                    ServerName, EwsAddress.Trim(), Realm, UserName, Password);
             }
             catch (DbUpdateException dbEx) when (
                 dbEx.InnerException?.InnerException?.Message?

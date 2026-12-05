@@ -304,7 +304,7 @@ namespace Quickstart.HelloEws
         // Returns an adapter for the EWS Server, creating it on the first run.
         // ConnectExisting is tried first: on every run after the first it
         // succeeds. Only when it fails (the server does not yet exist) do we
-        // ConnectNew. ConnectNew throws up front if the name is already in use,
+        // create it. ConnectNew throws up front if the name is already in use,
         // so it must never run for an existing server.
         private EwsServerDataAdapter ConnectOrCreateServer()
         {
@@ -320,12 +320,10 @@ namespace Quickstart.HelloEws
                     + $"'{ServerName}'.");
             }
 
-            // First run. Create the server, then reconnect with a clean context.
-            using (EwsServerDataAdapter.ConnectNew(
-                name: ServerName, address: EwsAddress.Trim(), realm: Realm,
-                username: UserName, password: Password, autoStart: true))
-            {
-            }
+            // First run. Create the server with the security policy in place,
+            // then connect to it.
+            EwsServerSecurity.CreateServer(
+                ServerName, EwsAddress.Trim(), Realm, UserName, Password);
 
             _adapter = EwsServerDataAdapter.ConnectExisting(ServerName, UserName, Password);
             return _adapter;
@@ -1631,12 +1629,9 @@ private EwsServerDataAdapter ConnectOrCreateServer()
 {
     try
     {
-        // Create and start the server, then dispose this throwaway adapter.
-        using (EwsServerDataAdapter.ConnectNew(
-            name: ServerName, address: EwsAddress.Trim(), realm: Realm,
-            username: UserName, password: Password, autoStart: true))
-        {
-        }
+        // Create the server with the security policy in place.
+        EwsServerSecurity.CreateServer(
+            ServerName, EwsAddress.Trim(), Realm, UserName, Password);
     }
     catch (DbUpdateException dbEx) when (
         dbEx.InnerException?.InnerException?.Message?.Contains("duplicate key") == true)
@@ -1652,7 +1647,7 @@ private EwsServerDataAdapter ConnectOrCreateServer()
 }
 ```
 
-> **Note:** Because the base-class getter already attempted `ConnectExisting`, calling `ConnectNew` here is the first-run path. The `DbUpdateException` filter is a belt-and-braces guard for the rare case where the server row exists but the listener did not start. See [Recommended Patterns for Production Extensions](#78-recommended-patterns-for-production-extensions) for the general lifecycle rule, and [Section 11.4 EwsServerDataAdapter](#114-ewsserverdataadapter) for the factory signatures.
+> **Note:** Because the base-class getter already attempted `ConnectExisting`, creating the server here is the first-run path. The `DbUpdateException` filter is a belt-and-braces guard for the rare case where the server row exists but the listener did not start. See [Recommended Patterns for Production Extensions](#78-recommended-patterns-for-production-extensions) for the general lifecycle rule, and [Section 11.4 EwsServerDataAdapter](#114-ewsserverdataadapter) for the factory signatures.
 
 Immediately after connecting, `ConfigureServer` sets the operational options:
 
@@ -1718,6 +1713,37 @@ public static IReadOnlyList<string> Apply(EwsServerDataAdapter adapter)
 }
 ```
 
+`CreateServer` covers the first run. It creates the server stopped, applies the policy, and only then starts the server, so a new server starts with the policy in place. If a step fails, it removes the unfinished server and the next run creates it again:
+
+```csharp
+public static void CreateServer(
+    string name, string address, string realm, string username, string password)
+{
+    using (EwsServerDataAdapter.ConnectNew(
+        name: name, address: address, realm: realm,
+        username: username, password: password, autoStart: false))
+    {
+    }
+
+    // Reconnect with a clean context before changing the new server.
+    using (var adapter = EwsServerDataAdapter.ConnectExisting(name, username, password))
+    {
+        try
+        {
+            Apply(adapter);
+            adapter.ModifyServerIsAutoStart(true);
+            adapter.StartServer();
+        }
+        catch
+        {
+            // Remove the unfinished server, so the next run creates it again.
+            adapter.DeleteServer();
+            throw;
+        }
+    }
+}
+```
+
 The policy has five parts. The complete class is in [`EwsServerSecurity.cs`](../../examples/SmartConnector.WeatherExtension/EwsServerSecurity.cs).
 
 | Setting | Policy | Reason |
@@ -1734,7 +1760,7 @@ The policy covers the client operations, the Digest algorithms, cookies, the add
 
 Three points about timing:
 
-- The processor applies the policy in the same run that creates the server, right after `ConnectNew` returns.
+- The processor applies the policy to a new server before it starts the server.
 - When the address check stops a cycle, the processor writes no new data. The server keeps serving the values it already holds on its current address until an administrator moves it to `https://` ([Section 11.21](#1121-hardening-the-smart-connector-host)).
 - While `AllowUnencryptedEwsForDevelopment` is on, the processor logs a reminder on every cycle.
 

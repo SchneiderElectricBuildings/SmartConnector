@@ -309,7 +309,7 @@ dotnet test --filter "TestCategory!=Integration"
 `ExecuteTest` and `CancelTest` are marked `[Explicit]` and require a running Smart Connector instance and an activated API key:
 
 ```powershell
-dotnet test --filter "FullyQualifiedName~ExecuteTest"
+dotnet test --filter "TestCategory=Integration"
 ```
 
 ## Architecture

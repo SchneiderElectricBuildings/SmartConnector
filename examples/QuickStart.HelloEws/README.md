@@ -155,7 +155,7 @@ dotnet test --filter "TestCategory!=Integration"
 `ExecuteTest` and `CancelTest` are marked `[Explicit]` and require a running Smart Connector instance (StructureMap container, database, EWS infrastructure):
 
 ```powershell
-dotnet test --filter "FullyQualifiedName~ExecuteTest"
+dotnet test --filter "TestCategory=Integration"
 ```
 
 ## Architecture

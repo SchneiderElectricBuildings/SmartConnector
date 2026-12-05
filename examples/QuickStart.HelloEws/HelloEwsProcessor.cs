@@ -127,7 +127,7 @@ namespace Quickstart.HelloEws
         // Returns an adapter for the EWS Server, creating the server on the
         // first run. ConnectExisting is tried first: on every run after the
         // first it succeeds and we are done. Only when it fails (the server
-        // does not yet exist) do we ConnectNew to create it. ConnectNew throws
+        // does not yet exist) do we create it. ConnectNew throws
         // up front if the name is already in use, so it must never run for an
         // existing server.
         private EwsServerDataAdapter ConnectOrCreateServer()
@@ -144,12 +144,10 @@ namespace Quickstart.HelloEws
                     + $"'{ServerName}'.");
             }
 
-            // First run. Create the server, then reconnect with a clean context.
-            using (EwsServerDataAdapter.ConnectNew(
-                name: ServerName, address: EwsAddress.Trim(), realm: Realm,
-                username: UserName, password: Password, autoStart: true))
-            {
-            }
+            // First run. Create the server with the security policy in place,
+            // then connect to it.
+            EwsServerSecurity.CreateServer(
+                ServerName, EwsAddress.Trim(), Realm, UserName, Password);
 
             _adapter = EwsServerDataAdapter.ConnectExisting(ServerName, UserName, Password);
             return _adapter;

@@ -86,7 +86,7 @@ namespace Quickstart.HelloEws.Tests
 
         // ── Integration Tests ──────────────────────────────────────────
         // These require a running Smart Connector instance with StructureMap.
-        // Run manually with: dotnet test --filter "FullyQualifiedName~ExecuteTest"
+        // Run manually with: dotnet test --filter "TestCategory=Integration"
 
         [Test, Explicit("Requires SmartConnector runtime (StructureMap)")]
         [Category("Integration")]
@@ -140,13 +140,13 @@ namespace Quickstart.HelloEws.Tests
         public void ExecuteTest_ServerOnHttpWithoutTheOptOut_Stops()
         {
             var first = CreateTestableProcessor();
-            first.ServerName = "Test Http Address Server";
+            first.ServerName = "Test Http Address Server Hello EWS";
             first.EwsAddress = first.EwsAddress.Replace("https://", "http://");
             first.AllowUnencryptedEwsForDevelopment = true;
             this.RunTestableProcessor(first);
 
             var second = CreateTestableProcessor();
-            second.ServerName = "Test Http Address Server";
+            second.ServerName = "Test Http Address Server Hello EWS";
             var prompts = this.RunTestableProcessor(second);
 
             Assert.That(
