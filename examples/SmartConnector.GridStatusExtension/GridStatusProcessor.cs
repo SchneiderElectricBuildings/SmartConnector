@@ -115,6 +115,10 @@ namespace SmartConnector.GridStatusExtension
         //   3. Add the current value to all history items
         //   4. Update all metadata
         //   5. Backfill trend history (may take minutes)
+        // Written to Meta/LastError when a cycle fails outside a fetch.
+        private const string CycleFailedText =
+            "The cycle failed. See the Smart Connector log.";
+
         protected override IEnumerable<Prompt> Execute_Subclass()
         {
             var prompts = new List<Prompt>();
@@ -127,6 +131,9 @@ namespace SmartConnector.GridStatusExtension
                     + "long backfill). Skipping this trigger to avoid overlap.");
                 return prompts;
             }
+
+            // Set once the address of the server has passed its check.
+            var addressChecked = false;
 
             try
             {
@@ -176,6 +183,7 @@ namespace SmartConnector.GridStatusExtension
                     });
                     return prompts;
                 }
+                addressChecked = true;
 
                 var market = MarketRegistry.Lookup(Market);
                 var structure = EwsStructure.ForIso(market.IsoId);
@@ -256,13 +264,16 @@ namespace SmartConnector.GridStatusExtension
 
                 try
                 {
-                    if (_dataAdapter != null)
+                    // Health values are written only to a server whose address
+                    // passed its check. The text is fixed, because EWS clients
+                    // can read it. The log holds the detail.
+                    if (_dataAdapter != null && addressChecked)
                     {
                         _dataAdapter.ModifyValueItemValue(
                             EwsStructure.MetaDataHealthy, false,
                             EwsValueStateEnum.Uncertain);
                         _dataAdapter.ModifyValueItemValue(
-                            EwsStructure.MetaLastError, ex.Message,
+                            EwsStructure.MetaLastError, CycleFailedText,
                             EwsValueStateEnum.Good);
                     }
                 }
@@ -452,17 +463,11 @@ namespace SmartConnector.GridStatusExtension
         // -- EWS Server Connection -------------------------------------------
 
         /// <summary>
-        /// Starts the EWS HTTP listener and ensures the server row exists
-        /// in the database, then returns a clean adapter via ConnectExisting.
-        ///
-        /// ConnectNew defers the EwsServers row INSERT until the first
-        /// SaveChanges. If we keep using that adapter for AddContainerItem
-        /// calls, the deferred INSERT fires and hits a duplicate-key error
-        /// when the server already exists from a prior run. The working
-        /// pattern is:
-        ///   1. ConnectNew  → starts HTTP listener, defers row INSERT
-        ///   2. Dispose     → flushes the INSERT (or duplicate-key is caught)
-        ///   3. ConnectExisting → returns adapter with clean DbContext
+        /// Creates the EWS Server on the first run, then returns a clean
+        /// adapter via ConnectExisting. EwsServerSecurity.CreateServer creates
+        /// the server stopped, applies the security policy and starts it. A
+        /// duplicate-key error means the server row already exists, and the
+        /// existing server is reused.
         /// </summary>
         private EwsServerDataAdapter ConnectOrCreateServer()
         {
@@ -471,15 +476,9 @@ namespace SmartConnector.GridStatusExtension
 
             try
             {
-                using (EwsServerDataAdapter.ConnectNew(
-                    name: EffectiveServerName,
-                    address: EwsAddress.Trim(),
-                    realm: Realm,
-                    username: UserName,
-                    password: Password,
-                    autoStart: true))
-                {
-                }
+                // Create the server with the security policy in place.
+                EwsServerSecurity.CreateServer(
+                    EffectiveServerName, EwsAddress.Trim(), Realm, UserName, Password);
             }
             catch (DbUpdateException dbEx) when (
                 dbEx.InnerException?.InnerException?.Message?

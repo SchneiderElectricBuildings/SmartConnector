@@ -529,7 +529,7 @@ These test the processor lifecycle (`ExecuteTest`, `CancelTest`) and require a r
 3. Update the `CreateTestableProcessor()` method with valid EWS and GridStatus.io credentials.
 4. Run explicitly:
    ```powershell
-   dotnet test --filter "FullyQualifiedName~ExecuteTest|FullyQualifiedName~CancelTest"
+   dotnet test --filter "TestCategory=Integration"
    ```
 
 ## Architecture

@@ -92,6 +92,10 @@ namespace SmartConnector.WeatherExtension
         //   4. Update all metadata
         // There is no backfill phase: OpenWeatherMap's free tier has no
         // historical endpoint, so the trends populate from per-cycle samples.
+        // Written to Meta/LastError when a cycle fails outside a fetch.
+        private const string CycleFailedText =
+            "The cycle failed. See the Smart Connector log.";
+
         protected override IEnumerable<Prompt> Execute_Subclass()
         {
             var prompts = new List<Prompt>();
@@ -104,6 +108,9 @@ namespace SmartConnector.WeatherExtension
                     + "trigger to avoid overlap.");
                 return prompts;
             }
+
+            // Set once the address of the server has passed its check.
+            var addressChecked = false;
 
             try
             {
@@ -147,6 +154,7 @@ namespace SmartConnector.WeatherExtension
                     });
                     return prompts;
                 }
+                addressChecked = true;
 
                 var now = DateTime.UtcNow;
                 _apiCallsThisCycle = 0;
@@ -178,13 +186,16 @@ namespace SmartConnector.WeatherExtension
 
                 try
                 {
-                    if (_dataAdapter != null)
+                    // Health values are written only to a server whose address
+                    // passed its check. The text is fixed, because EWS clients
+                    // can read it. The log holds the detail.
+                    if (_dataAdapter != null && addressChecked)
                     {
                         _dataAdapter.ModifyValueItemValue(
                             EwsStructure.MetaDataHealthy, false,
                             EwsValueStateEnum.Uncertain);
                         _dataAdapter.ModifyValueItemValue(
-                            EwsStructure.MetaLastError, ex.Message,
+                            EwsStructure.MetaLastError, CycleFailedText,
                             EwsValueStateEnum.Good);
                     }
                 }
@@ -213,11 +224,9 @@ namespace SmartConnector.WeatherExtension
 
             try
             {
-                using (EwsServerDataAdapter.ConnectNew(
-                    name: ServerName, address: EwsAddress.Trim(), realm: Realm,
-                    username: UserName, password: Password, autoStart: true))
-                {
-                }
+                // Create the server with the security policy in place.
+                EwsServerSecurity.CreateServer(
+                    ServerName, EwsAddress.Trim(), Realm, UserName, Password);
             }
             catch (DbUpdateException dbEx) when (
                 dbEx.InnerException?.InnerException?.Message?

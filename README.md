@@ -62,3 +62,5 @@ Copyright &copy; 2017&ndash;2026 Schneider Electric. All rights reserved.
 
 The examples and documentation in this repository are released under the [MIT License](LICENSE), so you are free to use, copy, and modify them in your own projects, including commercial ones.
 
+The MIT License applies solely to the materials contained in this repository, being the documentation, the example extensions, and their tests. It does not apply to, and grants no rights in or to, the EcoStruxure&trade; Smart Connector software, the Smart Connector SDK packages, or any other Schneider Electric software, service, or documentation obtained outside this repository. Use of the SDK packages and related developer tools is governed by the [Schneider Electric API & Developer Terms of Use](TERMS-OF-USE.md), and production use of EcoStruxure&trade; Smart Connector requires a valid license granted by Schneider Electric or its authorized distributor. Extensions built from the examples may be deployed in production on a licensed installation of EcoStruxure&trade; Smart Connector.
+

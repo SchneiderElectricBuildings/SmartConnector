@@ -174,6 +174,38 @@ namespace SmartConnector.EntsoeExtension
             return pending;
         }
 
+        /// <summary>
+        /// Creates the EWS Server and starts it with the policy in place.
+        /// The server is created stopped, the policy is applied, and only
+        /// then is the server started, so it never listens on other settings.
+        /// </summary>
+        public static void CreateServer(
+            string name, string address, string realm, string username, string password)
+        {
+            using (EwsServerDataAdapter.ConnectNew(
+                name: name, address: address, realm: realm,
+                username: username, password: password, autoStart: false))
+            {
+            }
+
+            // Reconnect with a clean context before changing the new server.
+            using (var adapter = EwsServerDataAdapter.ConnectExisting(name, username, password))
+            {
+                try
+                {
+                    Apply(adapter);
+                    adapter.ModifyServerIsAutoStart(true);
+                    adapter.StartServer();
+                }
+                catch
+                {
+                    // Remove the unfinished server, so the next run creates it again.
+                    adapter.DeleteServer();
+                    throw;
+                }
+            }
+        }
+
         // Two settings objects match when every on/off property matches.
         private static bool SameFlags<T>(T actual, T required) where T : class
         {
